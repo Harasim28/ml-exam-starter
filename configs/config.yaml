@@ -1,0 +1,27 @@
+# Единая точка настройки пайплайна.
+data:
+  # titanic  — скачать публичный Titanic (с fallback на синтетику без сети)
+  # synthetic — сгенерировать Titanic-подобные данные
+  # csv       — использовать свой файл из path (колонки задаются ниже)
+  source: titanic
+  path: data/raw/titanic.csv
+  # пусто = URL по умолчанию из src/mlstarter/data.py
+  url: ""
+  target: Survived
+  id_column: PassengerId
+
+split:
+  test_size: 0.2
+  random_state: 42
+
+cv:
+  folds: 5
+
+model:
+  n_estimators: 300
+  min_samples_leaf: 3
+
+outputs:
+  artifacts: artifacts
+  reports: reports
+  figures: reports/figures

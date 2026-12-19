@@ -1,0 +1,15 @@
+{
+  "include": ["src", "tests"],
+  "typeCheckingMode": "basic",
+  "executionEnvironments": [
+    {
+      "root": ".",
+      "extraPaths": ["src"]
+    }
+  ],
+  "reportCallIssue": false,
+  "reportAttributeAccessIssue": false,
+  "reportIndexIssue": false,
+  "reportArgumentType": false,
+  "reportPrivateImportUsage": false
+}
