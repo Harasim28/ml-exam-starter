@@ -116,6 +116,7 @@ def ensure_data(cfg: Config, force: bool = False) -> Path:
         print(f"[data] using {cfg.raw_path}")
         return cfg.raw_path
 
+    # Офлайн-режим: готовый файл важнее сети.
     if cfg.raw_path.exists() and not force:
         print(f"[data] using {cfg.raw_path}")
         return cfg.raw_path
@@ -141,6 +142,7 @@ def ensure_data(cfg: Config, force: bool = False) -> Path:
                 "falling back to synthetic data",
                 file=sys.stderr,
             )
+            # Синтетика повторяет схему Titanic — пайплайн не меняется.
             df = make_synthetic(seed=cfg.random_state)
 
     df.to_csv(cfg.raw_path, index=False)

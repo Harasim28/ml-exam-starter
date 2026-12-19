@@ -27,8 +27,10 @@ def run(
     frame = pd.read_csv(input_path)
     if cfg.target in frame.columns:
         frame = frame.drop(columns=[cfg.target])
+    # Те же фичи, что при обучении: Title, FamilySize, AgeMissing.
     prepared = add_features(frame)
 
+    # Явная проверка колонок: ошибка должна быть понятной.
     missing = [
         column
         for column in bundle["features"]

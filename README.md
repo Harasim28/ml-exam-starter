@@ -32,6 +32,16 @@ make test       # смоук-тесты
 Если нужен `python -m mlstarter` из любого каталога — выполните
 `pip install -e .`.
 
+## Без сети и без скачиваний
+
+`data/raw/titanic.csv` уже лежит в репозитории, поэтому `make all`,
+`make eda`, `make train`, `make predict` и `make test` не обращаются
+в интернет. Сеть нужна только для `make data --force` (перекачать
+датасет) и для первого `pip install`. Если зависимости уже стоят,
+установку можно пропустить.
+
+Пошаговый сценарий показа — в [`docs/CHEATSHEET.md`](docs/CHEATSHEET.md).
+
 ## Что получится
 
 | Путь | Что это |
@@ -62,6 +72,7 @@ ROC AUC ≈ 0.85. Точные значения — в `artifacts/metrics.json`;
 │   ├── features.py            # фичи и sklearn-пайплайн
 │   ├── train.py               # CV, обучение, артефакты
 │   └── predict.py             # инференс
+├── docs/CHEATSHEET.md         # сценарий показа на демо
 ├── tests/test_pipeline.py
 ├── Makefile
 └── pyproject.toml

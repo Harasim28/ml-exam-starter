@@ -10,6 +10,7 @@ from sklearn.impute import SimpleImputer
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
+# Титул из имени: "Braund, Mr. Owen Harris" -> "Mr".
 _TITLE_RE = re.compile(r",\s*([^.]*)\.")
 _KNOWN_TITLES = {"Mr", "Mrs", "Miss", "Master"}
 
@@ -18,6 +19,7 @@ def add_features(df: pd.DataFrame) -> pd.DataFrame:
     """Добавляет Title, FamilySize, AgeMissing; исходные колонки не меняет."""
     out = df.copy()
     if "Name" in out.columns:
+        # Редкие титулы (Dr, Rev, ...) сводим в один класс.
         titles = (
             out["Name"]
             .astype(str)
@@ -27,10 +29,12 @@ def add_features(df: pd.DataFrame) -> pd.DataFrame:
         titles = titles.where(titles.isin(_KNOWN_TITLES), "Rare")
         out["Title"] = titles.fillna("Rare")
     if {"SibSp", "Parch"}.issubset(out.columns):
+        # Семья = сам пассажир + родственники на борту.
         out["FamilySize"] = (
             out["SibSp"].fillna(0) + out["Parch"].fillna(0) + 1
         )
     if "Age" in out.columns:
+        # Пропуск возраста сам по себе может быть сигналом.
         out["AgeMissing"] = out["Age"].isna().astype(int)
     return out
 
@@ -59,6 +63,7 @@ def build_pipeline(
     """Препроцессинг + случайный лес в одном объекте."""
     numeric_steps = Pipeline(
         [
+            # Медиана устойчива к выбросам, масштаб — к разбросу.
             ("imputer", SimpleImputer(strategy="median")),
             ("scaler", StandardScaler()),
         ]
@@ -66,6 +71,7 @@ def build_pipeline(
     categorical_steps = Pipeline(
         [
             ("imputer", SimpleImputer(strategy="most_frequent")),
+            # handle_unknown="ignore" не ломает predict на новых категориях.
             (
                 "onehot",
                 OneHotEncoder(

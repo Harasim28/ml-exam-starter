@@ -76,6 +76,7 @@ def run(cfg: Config) -> dict:
         min_samples_leaf=cfg.min_samples_leaf,
         random_state=cfg.random_state,
     )
+    # CV только на train: test не трогаем до финальной оценки.
     cv = StratifiedKFold(
         n_splits=cfg.cv_folds,
         shuffle=True,
@@ -93,6 +94,7 @@ def run(cfg: Config) -> dict:
         },
         n_jobs=-1,
     )
+    # Финальная модель обучается на всём train.
     pipeline.fit(features_train, target_train)
     probabilities = pipeline.predict_proba(features_test)[:, 1]
     predictions = (probabilities >= 0.5).astype(int)
@@ -152,6 +154,7 @@ def run(cfg: Config) -> dict:
 
     cfg.artifacts_dir.mkdir(parents=True, exist_ok=True)
     cfg.figures_dir.mkdir(parents=True, exist_ok=True)
+    # Сохраняем пайплайн целиком: predict повторит препроцессинг.
     bundle = {
         "pipeline": pipeline,
         "features": list(features.columns),
@@ -181,6 +184,7 @@ def run(cfg: Config) -> dict:
     fig.savefig(cfg.figures_dir / "confusion_matrix.png", dpi=140)
     plt.close(fig)
 
+    # Насколько падает ROC AUC, если перемешать признак.
     perm = permutation_importance(
         pipeline,
         features_test,
