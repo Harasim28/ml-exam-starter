@@ -41,6 +41,10 @@ PYTHONPATH=src python3 -m mlstarter predict --output predictions.csv
 - Test: accuracy 0.83, F1 0.77, ROC AUC 0.85.
 - Важность признаков — `reports/figures/feature_importance.png`
   (permutation importance на test).
+- Если осталось время: `GridSearchCV` по 2–3 параметрам —
+  см. `examples/04_tuning.py`.
+- Стекинг и CatBoost — только при запасе времени; сравнивайте
+  с одиночной моделью на одном CV.
 
 ## 5. Инференс
 

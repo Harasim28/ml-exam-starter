@@ -299,6 +299,196 @@ print("baseline accuracy:", baseline.score(X_test, y_test))
 
 Если модель не лучше baseline — что-то не так с признаками или задачей.
 
+### Подбор гиперпараметров: GridSearchCV
+
+Гиперпараметры (число деревьев, глубина, learning rate) не выучиваются
+из данных — их перебирают. `GridSearchCV` проверяет все комбинации
+с кросс-валидацией:
+
+```python
+from sklearn.model_selection import GridSearchCV
+
+param_grid = {
+    "clf__n_estimators": [100, 300],
+    "clf__max_depth": [None, 10],
+    "clf__min_samples_leaf": [1, 3],
+}
+search = GridSearchCV(
+    model, param_grid, cv=cv, scoring="roc_auc", n_jobs=-1
+)
+search.fit(X_train, y_train)
+
+print(search.best_params_)
+print(f"best CV: {search.best_score_:.3f}")
+best_model = search.best_estimator_
+```
+
+`clf__` — имя шага в `Pipeline`. Здесь 8 комбинаций × 5 фолдов = 40
+обучений: быстро, но сетку из 50 комбинаций так перебирать уже долго.
+
+### RandomizedSearchCV
+
+Когда параметров много, перебирают случайные комбинации:
+
+```python
+from scipy.stats import randint
+from sklearn.model_selection import RandomizedSearchCV
+
+distributions = {
+    "clf__n_estimators": randint(100, 500),
+    "clf__max_depth": [None, 5, 10, 20],
+    "clf__min_samples_leaf": randint(1, 5),
+}
+search = RandomizedSearchCV(
+    model,
+    distributions,
+    n_iter=20,
+    cv=cv,
+    scoring="roc_auc",
+    random_state=42,
+    n_jobs=-1,
+)
+search.fit(X_train, y_train)
+```
+
+`n_iter=20` — сколько случайных комбинаций проверить. Лучший результат
+не гарантирован, зато времени предсказуемо меньше.
+
+### Optuna
+
+`Optuna` подбирает параметры умнее, но может отсутствовать в окружении:
+
+```python
+import optuna
+
+def objective(trial):
+    params = {
+        "clf__n_estimators": trial.suggest_int(
+            "n_estimators", 100, 500, step=100
+        ),
+        "clf__max_depth": trial.suggest_int("max_depth", 3, 20),
+        "clf__min_samples_leaf": trial.suggest_int(
+            "min_samples_leaf", 1, 5
+        ),
+    }
+    model.set_params(**params)
+    return cross_val_score(
+        model, X_train, y_train, cv=cv, scoring="roc_auc"
+    ).mean()
+
+study = optuna.create_study(direction="maximize")
+study.optimize(objective, n_trials=20)
+print(study.best_params, study.best_value)
+```
+
+Правила подбора:
+
+- подбираем **только на train**, test трогаем один раз в конце;
+- маленькая сетка (2–3 параметра) — GridSearch, большая — Random/Optuna;
+- прирост +0.005 не стоит усложнения и риска переобучения;
+- на маленьком датасете (сотни строк) большой поиск легко переобучает.
+
+### Сравнение моделей
+
+Обучите 3–4 кандидата на одном CV и сравните средние метрики:
+
+```python
+from sklearn.base import clone
+from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.linear_model import LogisticRegression
+
+candidates = {
+    "logreg": LogisticRegression(
+        max_iter=2000, class_weight="balanced"
+    ),
+    "rf": RandomForestClassifier(
+        n_estimators=300, class_weight="balanced", random_state=42
+    ),
+    "hgb": HistGradientBoostingClassifier(random_state=42),
+}
+
+for name, estimator in candidates.items():
+    pipe = Pipeline(
+        [("prep", clone(preprocessor)), ("clf", estimator)]
+    )
+    scores = cross_val_score(
+        pipe, X_train, y_train, cv=cv, scoring="roc_auc"
+    )
+    print(f"{name}: {scores.mean():.3f} +- {scores.std():.3f}")
+```
+
+`clone` нужен, чтобы каждый кандидат получил свой экземпляр
+препроцессора, а не общий обученный.
+
+| Модель | Когда брать |
+| --- | --- |
+| `LogisticRegression` | линейная связь, нужна интерпретация |
+| `RandomForest` | надёжный baseline, устойчив к выбросам |
+| `HistGradientBoosting` | сильный бустинг, быстрый, понимает NaN |
+| `CatBoost` | много категорий, часто лучший на табличных данных |
+| `LightGBM` / `XGBoost` | быстрые бустинги, если установлены |
+
+### Voting и Stacking
+
+```python
+from sklearn.ensemble import StackingClassifier, VotingClassifier
+
+voting = VotingClassifier(
+    [("rf", rf), ("hgb", hgb), ("lr", lr)],
+    voting="soft",  # усредняет вероятности
+)
+stack = StackingClassifier(
+    [("rf", rf), ("hgb", hgb), ("lr", lr)],
+    final_estimator=LogisticRegression(max_iter=1000),
+    cv=5,
+    n_jobs=-1,
+)
+```
+
+- **Voting** — простое усреднение: `soft` усредняет вероятности,
+  `hard` — голоса классов. Быстро и почти не переобучается.
+- **Stacking** — мета-модель учится комбинировать базовые модели.
+  Часто даёт +0.5–1%, но медленнее и менее интерпретируем.
+- Сравнивайте ансамбль с лучшей одиночной моделью на одном CV.
+  На маленьких данных выигрыш может быть случайным.
+
+### Бустинги и CatBoost
+
+Встроенный вариант без установки:
+
+```python
+from sklearn.ensemble import HistGradientBoostingClassifier
+
+hgb = HistGradientBoostingClassifier(
+    max_iter=300, learning_rate=0.05, random_state=42
+)
+```
+
+CatBoost, LightGBM и XGBoost могут отсутствовать, а без интернета их
+не поставить. Проверка перед использованием:
+
+```python
+try:
+    from catboost import CatBoostClassifier
+    cat = CatBoostClassifier(iterations=500, verbose=0, random_seed=42)
+except ImportError:
+    CatBoostClassifier = None
+    print("CatBoost нет — используем HistGradientBoosting")
+```
+
+CatBoost умеет категориальные признаки нативно (`cat_features`), но
+в нашем `Pipeline` с one-hot он тоже работает. Если CatBoost нет —
+`HistGradientBoosting` из sklearn даёт близкий класс качества.
+
+### Как не переобучить при подборе
+
+- test не участвует в поиске — иначе метрика завышена;
+- при малом датасете используйте маленькую сетку и `cv=5`;
+- для совсем честной оценки — nested CV: внешний CV оценивает,
+  внутренний подбирает. На 4 часах обычно достаточно «tune на train,
+  один финальный test»;
+- фиксируйте `random_state`, чтобы результат повторялся.
+
 ---
 
 ## 5. Обучение и кросс-валидация
