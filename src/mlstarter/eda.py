@@ -115,6 +115,53 @@ def _plot_numeric(
     _save(fig, path)
 
 
+def _outlier_table(
+    df: pd.DataFrame, numeric: list[str]
+) -> pd.DataFrame:
+    """Считает выбросы по правилу 1.5 IQR для числовых колонок."""
+    rows: list[dict[str, object]] = []
+    for column in numeric:
+        values = df[column].dropna()
+        if values.empty:
+            continue
+        q1 = float(values.quantile(0.25))
+        q3 = float(values.quantile(0.75))
+        iqr = q3 - q1
+        low = q1 - 1.5 * iqr
+        high = q3 + 1.5 * iqr
+        mask = (values < low) | (values > high)
+        rows.append(
+            {
+                "column": column,
+                "q1": round(q1, 2),
+                "q3": round(q3, 2),
+                "lower": round(low, 2),
+                "upper": round(high, 2),
+                "outliers": int(mask.sum()),
+                "share": round(float(mask.mean()), 4),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def _plot_outliers(
+    df: pd.DataFrame,
+    numeric: list[str],
+    path: Path,
+) -> None:
+    columns = numeric[:8]
+    if not columns:
+        return
+    fig, ax = plt.subplots(figsize=(max(6, 1.2 * len(columns)), 4))
+    ax.boxplot(
+        [df[column].dropna().to_numpy() for column in columns],
+        tick_labels=[str(column) for column in columns],
+    )
+    ax.set_title("Outliers (boxplot)")
+    ax.tick_params(axis="x", rotation=45)
+    _save(fig, path)
+
+
 def _plot_grouped(df: pd.DataFrame, target: str, path: Path) -> None:
     columns = [c for c in ("Sex", "Pclass") if c in df.columns]
     if not columns:
@@ -191,6 +238,10 @@ def run(cfg: Config) -> Path:
     _plot_corr(
         df, numeric, cfg.target, cfg.figures_dir / "correlation.png"
     )
+    outlier_numeric = [c for c in numeric if c != cfg.target]
+    _plot_outliers(
+        df, outlier_numeric, cfg.figures_dir / "outliers.png"
+    )
 
     positive_rate = float(df[cfg.target].mean())
     lines: list[str] = ["# EDA-отчёт", ""]
@@ -259,6 +310,14 @@ def run(cfg: Config) -> Path:
             "![distributions](figures/numeric_distributions.png)",
             "",
         ]
+
+    lines += ["### Выбросы (правило 1.5 IQR)", ""]
+    outlier_table = _outlier_table(df, outlier_numeric)
+    if outlier_table.empty:
+        lines += ["Числовых признаков нет.", ""]
+    else:
+        lines += [_md_table(outlier_table), ""]
+        lines += ["![outliers](figures/outliers.png)", ""]
 
     lines += ["## 5. Категориальные признаки и целевая доля", ""]
     for column in categorical:

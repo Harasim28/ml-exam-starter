@@ -134,6 +134,64 @@ print(df[numeric].corr()[target].sort_values())
 Корреляция показывает линейную связь, но не причинность. `0.9` между
 двумя признаками — повод оставить один (мультиколлинеарность).
 
+### Выбросы
+
+Выброс — значение, сильно отличающееся от остальных. Сначала решите,
+ошибка это или реальный редкий случай.
+
+Правило 1.5 IQR (межквартильного размаха):
+
+```python
+numeric = df.select_dtypes("number").columns.tolist()
+
+q1 = df[numeric].quantile(0.25)
+q3 = df[numeric].quantile(0.75)
+iqr = q3 - q1
+low = q1 - 1.5 * iqr
+high = q3 + 1.5 * iqr
+
+outliers = (df[numeric] < low) | (df[numeric] > high)
+print(outliers.sum())
+print((outliers.mean() * 100).round(1))
+```
+
+z-score — для признаков, близких к нормальному распределению:
+
+```python
+from scipy.stats import zscore
+
+z = zscore(df[numeric].fillna(df[numeric].median()))
+print((abs(z) > 3).sum())
+```
+
+Боксплот показывает выбросы точками:
+
+```python
+import matplotlib.pyplot as plt
+
+df[numeric].plot.box(rot=45, figsize=(8, 4))
+plt.show()
+```
+
+Что делать:
+
+- деревья (RandomForest, бустинги) к выбросам устойчивы — можно оставить;
+- линейные модели чувствительны — обрезать по квантилям или
+  логарифмировать (`np.log1p`);
+- явные ошибки (возраст 200, цена 0) — исправить или заменить на NaN;
+- не удалять автоматически: выброс может быть редким, но важным классом.
+
+Обрезка по квантилям:
+
+```python
+low, high = df["price"].quantile([0.01, 0.99])
+df["price"] = df["price"].clip(low, high)
+```
+
+В этом репозитории таблица выбросов по 1.5 IQR и боксплот уже
+строятся автоматически: `reports/eda.md` и
+`reports/figures/outliers.png`.
+
 ### 2.4. Категориальные признаки
 
 ```python
