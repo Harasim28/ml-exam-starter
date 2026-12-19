@@ -107,6 +107,8 @@ print(df[target].describe())         # для числа: min/mean/max
 | --- | --- |
 | цель — строка (`yes/no`, `cat/dog`) | классификация |
 | цель — число, уникальных значений мало (2–15) | классификация |
+| из них ровно 2 значения | бинарная |
+| из них больше 2 значений | мультикласс |
 | цель — число, уникальных значений много | регрессия |
 | цель — дата/время | прогноз временного ряда (отдельная история) |
 
@@ -363,10 +365,18 @@ print("ROC AUC:", roc_auc_score(y_test, proba))
 ### Мультикласс
 
 ```python
-from sklearn.metrics import f1_score
+from sklearn.metrics import (
+    confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
+)
 
 print(classification_report(y_test, pred))
 print("F1 macro:", f1_score(y_test, pred, average="macro"))
+print("precision macro:", precision_score(y_test, pred, average="macro"))
+print("recall macro:", recall_score(y_test, pred, average="macro"))
+print(confusion_matrix(y_test, pred))
 ```
 
 `macro` — все классы важны одинаково; `weighted` — с учётом размера
@@ -416,6 +426,8 @@ model = joblib.load("artifacts/model.joblib")
 new_df = pd.read_csv("data/raw/new.csv")
 
 predictions = model.predict(new_df)
+
+# бинарная классификация: вероятность положительного класса
 probabilities = model.predict_proba(new_df)[:, 1]
 ```
 
@@ -443,6 +455,28 @@ result.to_csv("predictions.csv", index=False)
 ```
 
 Для регрессии `probability` не нужна — только `prediction`.
+
+### Если классов больше двух
+
+`[:, 1]` работает только для двух классов. Для мультикласса:
+
+```python
+proba = model.predict_proba(new_df)     # (строки, число классов)
+indices = proba.argmax(axis=1)          # индекс самого вероятного
+predicted = model.classes_[indices]     # обратно в исходные метки
+confidence = proba.max(axis=1)          # уверенность в ответе
+
+result = pd.DataFrame(
+    {
+        "prediction": predicted,
+        "confidence": confidence.round(4),
+    }
+)
+result.to_csv("predictions.csv", index=False)
+```
+
+`model.classes_` хранит порядок классов, в котором обучалась модель.
+Не заменяйте его своим списком — порядок может не совпасть.
 
 ---
 

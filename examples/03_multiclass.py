@@ -10,6 +10,7 @@ from pathlib import Path
 
 import joblib
 import numpy as np
+import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.datasets import load_iris
 from sklearn.ensemble import RandomForestClassifier
@@ -83,6 +84,15 @@ def main() -> None:
     print("Классы модели:", list(model.classes_))
     print("Матрица вероятностей (3 строки):")
     print(np.round(proba[:3], 3))
+
+    # 5. Формат для сохранения: класс + уверенность.
+    predicted = model.classes_[proba.argmax(axis=1)]
+    confidence = proba.max(axis=1)
+    result = pd.DataFrame(
+        {"prediction": predicted, "confidence": confidence.round(4)}
+    )
+    result.to_csv("predictions_multiclass.csv", index=False)
+    print(f"\nСохранено строк: {len(result)}")
 
     path = Path("artifacts/example_multiclass.joblib")
     path.parent.mkdir(parents=True, exist_ok=True)
