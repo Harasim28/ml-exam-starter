@@ -12,7 +12,9 @@ Titanic лежит в репозитории, а при отсутствии с�
 - стратифицированная кросс-валидация и финальная модель;
 - метрики, confusion matrix и permutation importance;
 - batch-инференс по CSV;
-- pytest-смоук-тесты и GitHub Actions.
+- pytest-смоук-тесты и GitHub Actions;
+- подробная шпаргалка `docs/ML_GUIDE.md` и запускаемые примеры
+  в `examples/`.
 
 ## Быстрый старт
 
@@ -41,6 +43,8 @@ make test       # смоук-тесты
 установку можно пропустить.
 
 Пошаговый сценарий показа — в [`docs/CHEATSHEET.md`](docs/CHEATSHEET.md).
+Подробный разбор EDA, обучения и инференса с рабочим кодом —
+в [`docs/ML_GUIDE.md`](docs/ML_GUIDE.md).
 
 ## Что получится
 
@@ -72,7 +76,11 @@ ROC AUC ≈ 0.85. Точные значения — в `artifacts/metrics.json`;
 │   ├── features.py            # фичи и sklearn-пайплайн
 │   ├── train.py               # CV, обучение, артефакты
 │   └── predict.py             # инференс
-├── docs/CHEATSHEET.md         # сценарий показа на демо
+├── docs/
+│   ├── CHEATSHEET.md          # сценарий показа на демо
+│   └── ML_GUIDE.md            # подробная шпаргалка с кодом
+├── examples/                  # запускаемые примеры: классификация,
+│                              # регрессия, мультикласс
 ├── tests/test_pipeline.py
 ├── Makefile
 └── pyproject.toml
